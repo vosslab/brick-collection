@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-06-06
+
+### Additions and New Features
+- Add `docs/CODE_ARCHITECTURE.md` (components, data flow, extension points) and `docs/FILE_STRUCTURE.md` (directory map, top-level script catalog, where to add new work), generated from current repo state. `README.md` Documentation section now links both.
+- New `libbrick/tui.py::compute_column_widths` pure function lays out TUI table columns against the available terminal width. Each column declares a width mode: an `int` (fixed), `None` (auto, sized to widest content), `("flex", lo, hi)` (auto content clamped to a range), or `"fill"` (one column absorbs the remaining width). Covered by `tests/test_tui_column_widths.py`.
+
+### Behavior or Interface Changes
+- `libbrick/tui.py::TaskRunnerApp` now manages DataTable column widths itself instead of relying on Textual auto-width. Rationale: Textual sizes a column from its initial cells, and task rows start empty, so columns stayed as wide as their header label (for example `color` rendered as "Brigh") and the trailing `sec` column stretched to absorb all slack. Columns are registered with a width mode via `_register_column`, content widths are tracked per cell update, and `_relayout_columns` re-fits on mount, on terminal resize (`on_resize`), when a content-driven column grows, and after each completed part. The base `index` column is fixed to the digit count of the row total; `status` is fixed at 8 and `sec` at 5.
+- `price_out_parts_in_set.py::get_columns` adopts the new modes: `item_id`/`sale $`/`lot $` fixed at 7, `color` flexes `("flex", 6, 20)`, and `name` is `"fill"` so it takes the leftover width while no column dominates a narrow terminal. Column labels shortened from "sale price"/"lot value" to "sale $"/"lot $".
+
+### Behavior or Interface Changes
+- Shorten `README.md` first paragraph (the GitHub About source text) to under 250 characters: condenses the purpose line to label printing, lookups, pricing, and exports over the BrickLink/Rebrickable/Brickset APIs.
+- `docs/INSTALL.md` gains a "Verify install" section (`source source_me.sh && python3 -c "import libbrick.common"`) and a "Known gaps" list (Python version floor, non-macOS install paths).
+- Tighten `AGENTS.md` into a pointer file: bare "See docs/X" lines become Markdown links, add the `source source_me.sh && python3` bootstrap line and `pytest tests/` cheat-line, keep the "humans run git commit" and "when in doubt implement" directives.
+
+### Removals and Deprecations
+- Remove `docs/TYPESCRIPT_STYLE.md` and `docs/PLAYWRIGHT_USAGE.md`: TypeScript-repo propagation artifacts that do not apply to this Python repo. Drop the two now-dangling `PLAYWRIGHT_USAGE.md` links from `tests/TESTS_README.md`.
+- Archive the completed plan `docs/REPORTLAB_LABELS_PLAN.md` to `docs/archive/` (the `reportlab_make_*.py` scripts it specified now exist), per REPO_STYLE plan-closure rule.
+
+### Developer Tests and Notes
+- Add a `REPO_TYPE` marker file at the repo root containing `python` so style-guide propagation routes by repo type.
+- `tests/test_tui_column_widths.py` covers fixed widths, flex clamping (low/in-range/high), fill absorbing the remainder, and the fill floor on a tiny terminal.
+
 ## 2026-05-19
 
 ### Behavior or Interface Changes

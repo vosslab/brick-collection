@@ -1,9 +1,8 @@
 # brick-collection
 
-Python scripts for managing a personal LEGO collection: label generation,
-set and minifig lookups, part pricing, and BrickLink/Rebrickable/Brickset
-API integrations. Intended for personal use by a LEGO collector who wants
-printable labels and spreadsheet exports from their collection data.
+Python scripts for managing a personal LEGO collection: label printing, set and
+minifig lookups, part pricing, and spreadsheet exports backed by the BrickLink,
+Rebrickable, and Brickset APIs.
 
 ## Quick start
 
@@ -20,6 +19,8 @@ See [docs/INSTALL.md](docs/INSTALL.md) for key file formats and placement.
 
 - [docs/INSTALL.md](docs/INSTALL.md): dependencies, API key setup, and macOS install steps.
 - [docs/USAGE.md](docs/USAGE.md): script reference, output directories, and usage examples.
+- [docs/CODE_ARCHITECTURE.md](docs/CODE_ARCHITECTURE.md): components, data flow, and extension points.
+- [docs/FILE_STRUCTURE.md](docs/FILE_STRUCTURE.md): directory map and where to add new work.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): record of changes by date.
 
 ## Testing

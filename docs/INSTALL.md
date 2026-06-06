@@ -36,3 +36,14 @@ api_key: "YOUR_REBRICKABLE_KEY"
 Used by `test_google_image.py`.
 
 File: `service_key.json` (service account JSON file from Google Cloud)
+
+## Verify install
+Confirm dependencies import and the bootstrap shell loads:
+```bash
+source source_me.sh && python3 -c "import libbrick.common"
+```
+A clean exit (no traceback) means the package and its deps are importable.
+
+## Known gaps
+- [ ] Confirm minimum Python version. AGENTS.md pins 3.12; verify older 3.x fail or pass.
+- [ ] Document non-macOS install paths (Linux/Windows) if supported.

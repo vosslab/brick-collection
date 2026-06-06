@@ -196,11 +196,13 @@ if libbrick.tui.TEXTUAL_AVAILABLE:
 		def get_columns(self) -> list:
 			"""Return column definitions for the parts table."""
 			columns = [
-				("item_id", "item_id"),
-				("color", "color"),
-				("sale_price", "sale price"),
-				("lot_value", "lot value"),
-				("name", "name", 40),
+				# (key, label, width mode): int fixed, None auto-content,
+				# ("flex", lo, hi) content clamped, "fill" remaining width.
+				("item_id", "item_id", 7),
+				("color", "color", ("flex", 6, 20)),
+				("sale_price", "sale $", 7),
+				("lot_value", "lot $", 7),
+				("name", "name", "fill"),
 			]
 			return columns
 

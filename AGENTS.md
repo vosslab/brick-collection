@@ -1,12 +1,15 @@
-## Coding Style
-See Python coding style in docs/PYTHON_STYLE.md.
-See Markdown style in docs/MARKDOWN_STYLE.md.
-See repo style in docs/REPO_STYLE.md.
-When making edits, document them in docs/CHANGELOG.md.
-Agents may run programs in the tests folder, including smoke tests and pyflakes/mypy runner scripts.
-When in doubt, implement the changes the user asked for rather than waiting for a response; the user is not the best reader and will likely miss your request and then be confused why it was not implemented or fixed.
-When changing code always run tests, documentation does not require tests.
+# Agent instructions
+
+## Style and rules
+- Python: [docs/PYTHON_STYLE.md](docs/PYTHON_STYLE.md). Pytest: [docs/PYTEST_STYLE.md](docs/PYTEST_STYLE.md).
+- Markdown: [docs/MARKDOWN_STYLE.md](docs/MARKDOWN_STYLE.md). Repo: [docs/REPO_STYLE.md](docs/REPO_STYLE.md).
+- Document every code edit in [docs/CHANGELOG.md](docs/CHANGELOG.md). Humans run `git commit`.
 
 ## Environment
-Codex must run Python using `/opt/homebrew/opt/python@3.12/bin/python3.12` (use Python 3.12 only).
-On this user's macOS (Homebrew Python 3.12), Python modules are installed to `/opt/homebrew/lib/python3.12/site-packages/`.
+- Run Python via `source source_me.sh && python3` (Python 3.12 only).
+- On macOS Homebrew, deps live in `/opt/homebrew/lib/python3.12/site-packages/`.
+
+## Workflow
+- Run `pytest tests/` after code changes; docs-only changes need no tests.
+- When in doubt, implement what the user asked rather than waiting; the user often
+  misses follow-up questions.
