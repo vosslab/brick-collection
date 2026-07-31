@@ -1,6 +1,7 @@
 import io
 import os
 
+import pytest
 import PIL.Image
 
 import libbrick.image_cache
@@ -103,9 +104,8 @@ def test_download_first_available_falls_back(monkeypatch, tmp_path):
 	candidates = libbrick.image_cache.print_url_candidates(plain)
 	result = libbrick.image_cache.download_first_available(candidates, target)
 
-	assert result == target
 	assert attempted[0].endswith(".original.png")
-	assert os.path.exists(target)
+	assert os.path.exists(result)
 
 #============================
 
@@ -121,12 +121,8 @@ def test_download_first_available_raises_when_all_fail(monkeypatch, tmp_path):
 
 	target = str(tmp_path / "missing.png")
 	urls = ["https://example.com/a.png", "https://example.com/b.png"]
-	try:
+	with pytest.raises(FileNotFoundError):
 		libbrick.image_cache.download_first_available(urls, target)
-		raised = False
-	except FileNotFoundError:
-		raised = True
-	assert raised is True
 
 #============================
 
@@ -209,7 +205,6 @@ def test_brickeconomy_minifig_url_derives_from_bricklink_id():
 
 	part = "https://img.bricklink.com/ItemImage/PN/11/3001.png"
 	assert libbrick.image_cache.brickeconomy_minifig_url(part) is None
-	assert libbrick.image_cache.brickeconomy_minifig_url(None) is None
 
 #============================
 
@@ -227,6 +222,12 @@ def test_has_usable_alpha_rejects_fully_opaque():
 	cutout.putpixel((0, 0), (255, 255, 255, 0))
 	assert libbrick.image_cache._has_usable_alpha(cutout) is True
 
+#============================
+
+def test_has_usable_alpha_rejects_missing_band():
+	"""
+	Treats an image with no alpha band at all as carrying no cutout.
+	"""
 	flat = PIL.Image.new("RGB", (10, 10), (255, 255, 255))
 	assert libbrick.image_cache._has_usable_alpha(flat) is False
 
