@@ -21,6 +21,7 @@ See [docs/INSTALL.md](docs/INSTALL.md) for key file formats and placement.
 - [docs/USAGE.md](docs/USAGE.md): script reference, output directories, and usage examples.
 - [docs/CODE_ARCHITECTURE.md](docs/CODE_ARCHITECTURE.md): components, data flow, and extension points.
 - [docs/FILE_STRUCTURE.md](docs/FILE_STRUCTURE.md): directory map and where to add new work.
+- [docs/IMAGE_CDN_SOURCES.md](docs/IMAGE_CDN_SOURCES.md): image CDN patterns, measured sizes, and Google Sheets formulas.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md): record of changes by date.
 
 ## Testing
