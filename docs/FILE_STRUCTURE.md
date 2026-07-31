@@ -36,7 +36,7 @@ brick-collection/
     [latex_utils.py](../libbrick/latex_utils.py).
 - [tests/](../tests): `test_*.py` fast tests; `tests/e2e/` and `tests/playwright/`
   are excluded from `pytest tests/` (see [E2E_TESTS.md](E2E_TESTS.md)). Shared
-  helpers: [tests/git_file_utils.py](../tests/git_file_utils.py),
+  helpers: [tests/file_utils.py](../tests/file_utils.py),
   [tests/conftest.py](../tests/conftest.py).
 - [devel/](../devel): changelog tooling
   ([rotate_changelog.py](../devel/rotate_changelog.py),

@@ -363,5 +363,9 @@ TSWLatexianTemp*
 report_*.txt
 
 # === UNIVERSAL ===
+output*/
 _temp*.?*
+OTHER_REPOS/
+# === PYTHON ===
+site/
 
