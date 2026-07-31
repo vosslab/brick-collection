@@ -22,6 +22,77 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 #https://www.bricklink.com/v3/api.page
 
+#============================
+#============================
+def prefer_current_mould(existing: str, candidate: str) -> str:
+	"""
+	Choose between two part IDs recorded for the same element ID.
+
+	BrickLink appends a letter to a part ID when the mould changes, in
+	chronological order, so '3068b' is a later mould than plain '3068'. The
+	later mould is the one in current production, which is the piece a label
+	or a price lookup should describe.
+
+	Only a plain-versus-one-trailing-letter pair is treated as a mould pair.
+	Any other disagreement keeps the existing value, so this never guesses
+	about unrelated part IDs such as prints ('11477pb179').
+
+	Args:
+		existing: part ID already recorded for this element.
+		candidate: part ID being merged in.
+
+	Returns:
+		The part ID to keep.
+	"""
+	if existing == candidate:
+		return existing
+	# a later mould is the same part ID plus one trailing letter
+	if len(candidate) > 1 and candidate[:-1] == existing and candidate[-1].isalpha():
+		return candidate
+	return existing
+
+#============================
+#============================
+def normalize_element_map_cache(cache: dict) -> dict:
+	"""
+	Collapse int/str key duplicates in the element ID map cache.
+
+	The cache stores two entry shapes in one dict:
+		forward: elementID -> [partID, colorID]
+		reverse: "partID,colorID" -> elementID
+
+	Element IDs and color IDs are always integers. Part IDs are strings,
+	because many carry a print or mould suffix (for example '11477pb179'),
+	so they cannot be coerced to int.
+
+	Some entries predate the current writers and stored the element ID as a
+	string. A lookup keyed on int then misses the string-keyed copy, refetches
+	from the API, and writes a second entry for the same element. Normalizing
+	on load collapses those pairs and pins the value types.
+
+	Args:
+		cache: raw cache dict as loaded from YAML.
+
+	Returns:
+		dict with element ID keys as int, part IDs as str, color IDs as int.
+	"""
+	normalized = {}
+	for key, value in cache.items():
+		if isinstance(value, list):
+			# forward entry: element ID key, [partID, colorID] value
+			part_id, color_id = value
+			element_id = int(key)
+			part_id = str(part_id)
+			if element_id in normalized:
+				# a duplicate that disagrees is a mould rename, keep production
+				part_id = prefer_current_mould(normalized[element_id][0], part_id)
+			normalized[element_id] = [part_id, int(color_id)]
+		else:
+			# reverse entry: "partID,colorID" key, element ID value
+			part_id, color_id = str(key).rsplit(',', 1)
+			normalized[f'{part_id},{int(color_id)}'] = int(value)
+	return normalized
+
 class BrickLink(wrapper_base.BaseWrapperClass):
 	#============================
 	#============================
@@ -49,6 +120,9 @@ class BrickLink(wrapper_base.BaseWrapperClass):
 			'bricklink_set_cache': 				'json',
 		}
 		self.start()
+		# collapse legacy int/str element key duplicates before any lookup
+		self.bricklink_element_id_map_cache = normalize_element_map_cache(
+			self.bricklink_element_id_map_cache)
 
 	#============================
 	#============================
@@ -820,7 +894,8 @@ class BrickLink(wrapper_base.BaseWrapperClass):
 	def partIDandColorIDtoElementID(self, partID, colorID, verbose=True):
 		""" get part ID and color ID from BrickLink using a elementID number"""
 		###################
-		#partID = int(partID)
+		# part IDs stay strings, many carry a print or mould suffix
+		partID = str(partID)
 		colorID = int(colorID)
 		###################
 		###################
@@ -860,14 +935,15 @@ class BrickLink(wrapper_base.BaseWrapperClass):
 				self.bricklink_element_id_map_cache[elementID] = [partID, colorID]
 				key_str = "{0},{1}".format(partID, colorID)
 				self.bricklink_element_id_map_cache[key_str] = elementID
-				return str(elementID)
+				# int matches the cached-hit return above, element IDs are ints
+				return elementID
 		# Return None if the loop completes without finding any images
 		print("FAILED to find Element ID with a Lego CDN image")
 		elementID = element_id_list[-1]
 		if verbose:
 			print('ELEMENT ID {0} -- part {1} color {2} -- from BrickLink website'.format(
 					elementID, partID, colorID))
-		return str(elementID)
+		return elementID
 
 if __name__ == "__main__":
 	BL = BrickLink()

@@ -509,119 +509,19 @@ and do not know about rondotruck. The Python path validates server-side with
 browser headers, so it has different constraints; the divergence is intentional
 and not a bug.
 
-### Color correctness
+### Color correctness and identifier schemes
 
-Printing a red brick next to a label that says black is worse than printing no
-image, because a wrong image looks authoritative. This section records how color
-is carried, and what happens when it is wrong.
+Parts carry color in the identifier, and supplying the wrong one produces a
+confidently wrong image. Element ID, part ID, and color ID, how they convert,
+and the type invariants of the conversion cache are documented separately in
+[PART_IDENTIFICATION_CODES.md](PART_IDENTIFICATION_CODES.md).
 
-**BrickLink path anatomy.** The letters are category and variant, not color:
+Two rules govern formula and URL construction here:
 
-```
-img.bricklink.com/ItemImage/<category><variant>/<colorID>/<itemID>.png
-```
-
-| Segment | Meaning | Values seen |
-| --- | --- | --- |
-| category | item type | `P` part, `S` set, `M` minifig |
-| variant | image size | `N` normal, `L` large, `T` thumbnail, `O` original |
-| colorID | color, parts only | real ID for parts; always `0` for sets and minifigs |
-
-Color lives in its own segment and only parts have a meaningful one. Verified
-on part `3001` (Brick 2 x 4), where each color ID returns a genuinely different
-render:
-
-| Color | URL segment | Result |
-| --- | --- | --- |
-| Red | `PN/5/3001.png` | 200, distinct image |
-| Black | `PN/11/3001.png` | 200, distinct image |
-| White | `PN/1/3001.png` | 200, distinct image |
-| Yellow | `PN/3/3001.png` | 200, distinct image |
-
-Sets and minifigs have no color dimension: `SN/5/75387-1.png` 404s and only
-`SN/0/...` exists. The legacy `img.bricklink.com/SL/<setID>.jpg` shape has no
-color slot at all.
-
-**Element-based sources carry color implicitly.** LEGO, Rebrickable elements,
-and rondotruck are keyed by element ID. An element ID encodes part plus color
-plus mould variation, so it identifies a specific part in a specific color with
-no color argument needed or accepted. Verified on the same 2 x 4 brick mould:
-element `300121` renders red, element `300126` renders black.
-
-The two schemes therefore express the same information differently:
-
-| Scheme | Color carried by | Used by |
-| --- | --- | --- |
-| part + color | two explicit URL segments | BrickLink `PN/<colorID>/<partID>` |
-| element | folded into a single ID | LEGO, Rebrickable elements, rondotruck |
-
-### Converting between the two schemes
-
-Conversion runs through a dedicated on-disk map,
-`CACHE/bricklink_element_id_map_cache.yml`, declared as `yml` in
-[libbrick/wrappers/bricklink_wrapper.py](../libbrick/wrappers/bricklink_wrapper.py)
-and populated from the BrickLink `item_mapping/<elementID>` endpoint. `CACHE` is
-gitignored, so the file is a local accumulation, not repo content.
-
-One file holds both directions, distinguished by key shape:
-
-| Key | Value | Direction |
-| --- | --- | --- |
-| `300901` (element ID) | `[3009, 1]` | element to part and color |
-| `"3009,1"` (part,color string) | `300901` | part and color to element |
-
-Two properties matter when using it.
-
-**The reverse direction is lossy.** Because an element ID also encodes mould
-variation, one part-and-color pair can have several element IDs. Element to
-(part, color) is a function; (part, color) to element is a choice among mould
-revisions. Measured on the current cache: 3598 forward entries covering 3507
-distinct part-and-color pairs, of which **91 pairs (about 2.6%) have more than
-one element ID**. Examples: part `3009` color 1 maps to both `300901` and
-`300951`; part `61678` color 5 maps to `6045937` and `6583512`.
-
-The reverse map stores a single element per pair, so it silently keeps whichever
-was written last. That is safe for imagery, because every candidate element
-shares the same part and color and therefore renders the same color brick. It is
-not safe to treat as an authoritative identifier for anything where the specific
-mould matters.
-
-**The two directions are not populated symmetrically.** There are 2491 reverse
-entries against 3507 distinct pairs, because a reverse entry is only written
-when a lookup happens in that direction. A missing reverse key means "not looked
-up yet", not "no such element".
-
-Both directions are written together in `elementIDtoPartIDandColorID()`, which is
-why the counts drift apart rather than one being a strict subset of the other.
-
-**Every wrong-color failure mode fails loudly.** This is the reassuring part:
-no source was found that silently substitutes a default color.
-
-| Request | Result |
-| --- | --- |
-| `PN/0/3001.png` (placeholder color) | 404 |
-| `PN/9999/3001.png` (nonexistent color) | 404 |
-| `PN/3001.png` (color segment omitted) | 404 |
-
-A missing or invalid color yields no image rather than the wrong image, so a
-color mistake surfaces as a failed download instead of a mislabeled brick.
-
-**Where the real risk lives: upstream, not in the CDN.** Since the CDNs refuse
-to guess, a wrong-color label can only come from supplying the wrong identifier.
-Two rules follow:
-
-- Never mix the two identifier schemes for one item. A part ID alone does not
-  identify an image; it needs its color ID. An element ID needs neither and must
-  not be paired with one.
+- Never mix the two identifier schemes for one item. A part ID needs its color
+  ID; an element ID needs neither and must not be paired with one.
 - Never fall back from an element-keyed source to a part-keyed source without
-  carrying the color through, and never substitute a default color to make a
-  URL resolve.
-
-`build_image_urls()` in [libbrick/price_export.py](../libbrick/price_export.py)
-already follows this: it emits the LEGO and Rebrickable URLs only when
-`element_id` is present, and the BrickLink URL only when both `part_id` and
-`color_id` are present, returning an empty string rather than guessing. Keep
-that shape when adding sources.
+  carrying the color through.
 
 ### Parts formula
 
@@ -791,7 +691,43 @@ absorbs much of this, but past roughly 200 rows prefer the CSV path.
 `image_exists()` already sleeps a random sub-second interval between requests
 for non-LEGO CDNs.
 
+## Image rights
+
+Every image these sources serve is someone else's: LEGO's product photography,
+or catalog renders and user photographs belonging to BrickLink, Rebrickable, and
+BrickEconomy. None of it is this project's to redistribute. This section records
+what the repo actually does with them, so the posture does not drift as sources
+are added.
+
+**Spreadsheet formulas hotlink, they do not copy.** `IMAGE()` fetches from the
+origin on each recalculation. Nothing is stored, and the sheet is a private
+personal document. The proxy caches in transit but the repo holds no copy.
+
+**Prefer the smallest image that does the job.** The source rankings already
+favor thumbnails over full renders, for load time and politeness. That happens
+to be the right default here too: a 192x192 or 256x256 thumbnail identifies a
+piece without substituting for the original photograph.
+
+**Full-resolution downloads stay local.** The label path is the one exception to
+the thumbnail preference, because a 256 px thumbnail prints at roughly 175 dpi
+and looks it. `prefer_print_resolution()` requests BrickLink's `.original`
+variant for that reason. Those files land in `images/raw/` and
+`images/processed/`, both gitignored, alongside `CACHE/`. They are a local
+working cache for printing labels for bricks already owned, and they are never
+committed or published.
+
+**Published assets are thumbnails.** Two tracked files contain source imagery:
+`EXAMPLES/output-rebrick_legoid_data-22aug02l05.pdf` and
+`docs/screenshots/set_label_sheet.png`. The screenshot is stored at 800 px wide,
+which puts each product photo at roughly 130 px. Keep it that way. If a future
+visual needs adding, downscale it before committing, and do not commit a
+full-resolution product photo as a standalone file.
+
+This is a description of practice, not legal advice.
+
 ## Related docs
 
+- [PART_IDENTIFICATION_CODES.md](PART_IDENTIFICATION_CODES.md): element ID, part
+  ID, and color ID, and how they convert.
 - [USAGE.md](USAGE.md): running the pricing and set-lookup scripts.
 - [CODE_ARCHITECTURE.md](CODE_ARCHITECTURE.md): where the image helpers sit.

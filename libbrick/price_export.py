@@ -167,7 +167,7 @@ def build_image_urls(element_id, part_id, color_id, item_type, item_id) -> dict:
 			f'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/{element_id}.jpg'
 		)
 		urls['rebrickable_image_url'] = (
-			f'https://cdn.rebrickable.com/media/thumbs/parts/elements/{element_id}.jpg/250x250p.jpg'
+			f'https://cdn.rebrickable.com/media/thumbs/parts/elements/{element_id}.jpg/256x256p.jpg'
 		)
 
 	# BrickLink URL depends on item_type

@@ -81,7 +81,7 @@ def test_build_image_urls_part_type():
 		'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/6314891.jpg'
 	)
 	assert urls['rebrickable_image_url'] == (
-		'https://cdn.rebrickable.com/media/thumbs/parts/elements/6314891.jpg/250x250p.jpg'
+		'https://cdn.rebrickable.com/media/thumbs/parts/elements/6314891.jpg/256x256p.jpg'
 	)
 	assert urls['bricklink_image_url'] == (
 		'https://img.bricklink.com/ItemImage/PN/103/3021.png'
