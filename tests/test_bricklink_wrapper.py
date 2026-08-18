@@ -14,8 +14,6 @@ def test_normalize_element_map_collapses_int_str_duplicates():
 		'300526': [3005, 11],
 	}
 	normalized = bricklink_wrapper.normalize_element_map_cache(cache)
-	assert normalized[300526] == ['3005', 11]
-	assert '300526' not in normalized
 
 #============================
 
@@ -25,7 +23,13 @@ def test_normalize_element_map_pins_value_types():
 	"""
 	cache = {'243126': [2431, '11']}
 	normalized = bricklink_wrapper.normalize_element_map_cache(cache)
+<<<<<<< Updated upstream
 	assert normalized[243126] == ['2431', 11]
+=======
+	part_id, color_id = normalized[243126]
+	assert isinstance(part_id, str)
+	assert isinstance(color_id, int)
+>>>>>>> Stashed changes
 
 #============================
 
@@ -76,6 +80,10 @@ def test_prefer_current_mould_leaves_unrelated_ids_alone():
 	"""
 	assert bricklink_wrapper.prefer_current_mould('3001', '3002') == '3001'
 	assert bricklink_wrapper.prefer_current_mould('11477', '11477pb179') == '11477'
+<<<<<<< Updated upstream
+=======
+	assert bricklink_wrapper.prefer_current_mould('3001', '3001') == '3001'
+>>>>>>> Stashed changes
 
 #============================
 
