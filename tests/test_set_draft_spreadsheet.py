@@ -1,5 +1,6 @@
 import pathlib
 import sys
+import urllib.parse
 import unittest.mock
 
 import openpyxl
@@ -50,7 +51,7 @@ def test_set_draft_workbook_round_trip(tmp_path: pathlib.Path, monkeypatch: pyte
 	client.partIDandColorIDtoElementID.side_effect = get_element_id
 	checked_urls = []
 	valid_urls = {
-		'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/300521.jpg',
+		'https://rondotruck.com/parts/300521.jpg',
 		'https://cdn.rebrickable.com/media/thumbs/parts/elements/300511.jpg/256x256p.jpg',
 		'https://www.brickeconomy.com/resources/images/minifigs/twn001_large.jpg',
 	}
@@ -74,14 +75,17 @@ def test_set_draft_workbook_round_trip(tmp_path: pathlib.Path, monkeypatch: pyte
 	assert (sheet.freeze_panes, sheet.auto_filter.ref, sheet.column_dimensions['J'].hidden) == (
 		'A2', 'A1:J5', True,
 	)
-	assert (sheet['A1'].font.name, sheet['A1'].font.sz, sheet['A1'].font.bold) == (
-		'Roboto Mono', 12, True,
-	)
-	assert (sheet['B1'].font.name, sheet['B1'].font.sz, sheet['B1'].alignment.wrap_text) == (
-		'PT Sans Narrow', 12, True,
-	)
+	assert all((cell.font.name, cell.font.sz, cell.font.bold, cell.alignment.wrap_text) == (
+		'PT Sans Narrow', 12, True, True,
+	) for cell in sheet[1])
+	assert all(sheet.row_dimensions[row].height == 54 for row in range(2, 6))
 	assert (sheet['A2'].font.name, sheet['A2'].font.sz) == ('Roboto Mono', 16)
 	assert (sheet['B2'].alignment.horizontal, sheet['C2'].alignment.horizontal) == ('right', 'center')
+	border_color = sheet['A1'].border.left.color.rgb
+	for row in sheet.iter_rows(min_row=1, max_row=5, min_col=1, max_col=10):
+		for cell in row:
+			assert all((side.style, side.color.rgb) == ('thin', border_color)
+				for side in (cell.border.left, cell.border.right, cell.border.top, cell.border.bottom))
 	assert all(sheet.cell(2, column).alignment.wrap_text for column in (4, 5, 6))
 	assert all(sheet.cell(2, column).font.sz == 16 for column in (7, 8, 9))
 	red_row = next(cell.row for cell in sheet['D'] if cell.value == 'Red')
@@ -96,9 +100,11 @@ def test_set_draft_workbook_round_trip(tmp_path: pathlib.Path, monkeypatch: pyte
 	assert set(rules) == {'G2:G5', 'H2:H5', 'I2:I5'}
 	for rule_set in rules.values():
 		rule, = rule_set
-		assert (rule.type, rule.colorScale.color[0].rgb, rule.colorScale.color[-1].rgb) == (
-			'colorScale', 'FFF4CCCC', 'FFD9EAD3',
-		)
+		assert rule.type == 'colorScale'
+		assert [(point.type, point.val) for point in rule.colorScale.cfvo] == [
+			('percentile', 90), ('max', None),
+		]
+		assert [color.rgb for color in rule.colorScale.color] == ['FFFFFFFF', 'FFA9D18E']
 	assert {row[:9] for row in rows} == {
 		(5, '3005', None, 'Red', 'Brick 1 x 1', 'Brick', 1.25, 0.25, 2.5),
 		(3, '3005', None, 'Black', 'Brick 1 x 1', 'Brick', None, None, 1.5),
@@ -106,13 +112,31 @@ def test_set_draft_workbook_round_trip(tmp_path: pathlib.Path, monkeypatch: pyte
 		(2, 'twn001', None, None, 'Town Figure', 'Town', 0, 0, None),
 	}
 	assert {(row[1], row[3]): row[9] for row in rows} == {
-		('3005', 'Red'): 'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/300521.jpg',
+		('3005', 'Red'): 'https://rondotruck.com/parts/300521.jpg',
 		('3005', 'Black'): 'https://cdn.rebrickable.com/media/thumbs/parts/elements/300511.jpg/256x256p.jpg',
 		('3003', None): None,
 		('twn001', None): 'https://www.brickeconomy.com/resources/images/minifigs/twn001_large.jpg',
 	}
+	row_by_item_and_color = {(sheet.cell(row, 2).value, sheet.cell(row, 4).value): row
+		for row in range(2, 6)}
+	for color, color_id in (('Red', '5'), ('Black', '11')):
+		link = sheet.cell(row_by_item_and_color[('3005', color)], 2).hyperlink.target
+		parsed_link = urllib.parse.urlsplit(link)
+		assert (parsed_link.scheme, parsed_link.netloc, parsed_link.path) == (
+			'https', 'www.bricklink.com', '/v2/catalog/catalogitem.page',
+		)
+		assert urllib.parse.parse_qs(parsed_link.query) == {'P': ['3005']}
+		assert urllib.parse.parse_qs(parsed_link.fragment)['T'] == ['S']
+		assert urllib.parse.parse_qs(parsed_link.fragment)['C'] == [color_id]
+	unknown_link = urllib.parse.urlsplit(sheet.cell(row_by_item_and_color[('3003', None)], 2).hyperlink.target)
+	assert urllib.parse.parse_qs(unknown_link.query) == {'P': ['3003']}
+	assert unknown_link.fragment == ''
+	minifig_link = urllib.parse.urlsplit(sheet.cell(row_by_item_and_color[('twn001', None)], 2).hyperlink.target)
+	assert urllib.parse.parse_qs(minifig_link.query) == {'M': ['twn001']}
+	assert minifig_link.fragment == ''
 	assert checked_urls == [
-		'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/300521.jpg',
+		'https://rondotruck.com/parts/300521.jpg',
+		'https://rondotruck.com/parts/300511.jpg',
 		'https://www.lego.com/cdn/product-assets/element.img.lod5photo.192x192/300511.jpg',
 		'https://cdn.rebrickable.com/media/thumbs/parts/elements/300511.jpg/256x256p.jpg',
 		'https://www.brickeconomy.com/resources/images/minifigs/twn001_large.jpg',

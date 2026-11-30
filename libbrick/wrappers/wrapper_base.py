@@ -106,8 +106,9 @@ class BaseWrapperClass(object):
 					else:
 						print("UNKNOWN CACHE FORMAT: ", cache_format)
 						sys.exit(1)
-					print(_subdued('.. loaded {0} entries from {1} in {2:,d} usec'.format(
-						len(cache_data), file_name, int((time.time() - t0) * 1e6))))
+					elapsed_msec = (time.time() - t0) * 1000
+					print(_subdued(f'.. loaded {len(cache_data):7,d} entries from '
+						f'CACHE/{file_basename} in {elapsed_msec:,.0f} msec'))
 				except IOError:
 					cache_data = {}
 			else:
@@ -150,7 +151,8 @@ class BaseWrapperClass(object):
 			if cache_format == 'yaml':
 				cache_format = 'yml'
 			t0 = time.time()
-			file_name = os.path.join(cache_path, cache_name + '.' + cache_format)
+			file_basename = cache_name + '.' + cache_format
+			file_name = os.path.join(cache_path, file_basename)
 			cache_data = getattr(self, cache_name)
 			if len(cache_data) > 0:
 				with open(file_name, 'w') as f:
@@ -161,8 +163,9 @@ class BaseWrapperClass(object):
 					else:
 						print("UNKNOWN CACHE FORMAT: ", cache_format)
 						sys.exit(1)
-				print(_subdued('.. wrote {0} entries to {1} in {2:,d} usec'.format(
-					len(cache_data), file_name, int((time.time() - t0) * 1e6))))
+				elapsed_msec = (time.time() - t0) * 1000
+				print(_subdued(f'.. wrote {len(cache_data):7,d} entries to '
+					f'CACHE/{file_basename} in {elapsed_msec:,.0f} msec'))
 		print(_subdued('==== END CACHE ===='))
 
 	#============================

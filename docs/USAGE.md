@@ -81,17 +81,20 @@ BrickLink sold price for new items in USD. Unavailable numeric values are blank.
 
 The workbook has one worksheet. Columns A through I are Qty, Item ID, Image, Color, Name,
 Category, Lot Value, Unit Price, and Total Lot Mass (g). Hidden column J contains one checked,
-exact-color image URL per lot. For parts, the exporter tries LEGO first, then Rebrickable and
-rondotruck. For minifigures, it checks BrickEconomy. It leaves the cell blank if no source works
-for a Sheets-style image request.
+exact-color image URL per lot. For parts, the exporter tries Rondotruck first for its tightly
+cropped images, then LEGO and Rebrickable. For minifigures, it checks BrickEconomy.
+It leaves the cell blank if no source works for a Sheets-style image request.
 
 Column C starts blank. To show images, open or import the workbook as a Google Sheet, paste
 `=IF(J2="","",IMAGE(J2))` into C2, and fill it down through the populated rows.
 
-Headers and Color, Name, and Category wrap. The workbook uses PT Sans Narrow throughout except
-for Qty, which uses Roboto Mono. Qty, Lot Value, Unit Price, and Total Lot Mass use 16-point data
-text. The headers use 12-point text. Item IDs align right and images are centered. Lot Value,
-Unit Price, and Total Lot Mass each have a red-to-green scale.
+Headers and Color, Name, and Category wrap. All headers use 12-point PT Sans Narrow, including
+Qty. Qty data uses 16-point Roboto Mono. Lot Value, Unit Price, and Total Lot Mass use 16-point
+PT Sans Narrow. Data rows are 72 px (54 pt) high, and every table cell has a thin gray border.
+Item IDs are right-aligned BrickLink catalog links. Part links select the exact color when known,
+and minifigure links open the figure's catalog entry. Images are centered. Lot Value, Unit Price,
+and Total Lot Mass each stay white through their own 90th percentile and shade toward green
+at their maximum.
 
 ## Helpers
 - `find_set_for_minifig.py`: interactive minifig to set matching.

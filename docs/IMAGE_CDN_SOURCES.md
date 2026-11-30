@@ -42,8 +42,8 @@ request and writes the first working URL to the hidden image URL column. It
 leaves the cell blank when none works. The Google Sheets `IMAGE()` fill loads
 that direct URL.
 
-- Parts use the exact LEGO element ID, trying LEGO first, then Rebrickable and
-  rondotruck.
+- Parts use the exact LEGO element ID and try Rondotruck first for its tightly
+  cropped images, followed by LEGO and Rebrickable.
 - Minifigures use the BrickLink minifigure ID with BrickEconomy's `_large`
   endpoint.
 - BrickLink direct URLs are excluded from this workbook because a Sheets-style

@@ -161,7 +161,7 @@ def image_url_for_lot(lot: Lot, element_id: int | None) -> str:
 		urls = libbrick.price_export.build_image_urls(element_id, lot.item_id, color_id,
 			lot.item_type, lot.item_id)
 		rondotruck = f'https://rondotruck.com/parts/{element_id}.jpg' if element_id else ''
-		candidates = (urls['lego_image_url'], urls['rebrickable_image_url'], rondotruck)
+		candidates = (rondotruck, urls['lego_image_url'], urls['rebrickable_image_url'])
 	return libbrick.price_export.pick_valid_image_url(
 		None, candidates, image_exists=sheets_image_exists)
 
@@ -226,6 +226,17 @@ def contrast_font(rgb: str) -> openpyxl.styles.Font:
 
 
 #============================================
+def bricklink_item_url(lot: Lot) -> str:
+	"""Link to the BrickLink item and select its color when known."""
+	item_param = 'M' if lot.item_type == 'MINIFIG' else 'P'
+	query = urllib.parse.urlencode({item_param: lot.item_id})
+	url = f'https://www.bricklink.com/v2/catalog/catalogitem.page?{query}'
+	if lot.item_type == 'PART' and lot.color_id > 0:
+		url += f'#T=S&C={lot.color_id}'
+	return url
+
+
+#============================================
 def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> None:
 	"""Write the typed, sortable XLSX draft."""
 	workbook = openpyxl.Workbook()
@@ -240,24 +251,28 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 
 	sheet.append(HEADERS)
 	sheet.row_dimensions[1].height = 36
+	border_side = openpyxl.styles.Side(style='thin', color='FF9E9E9E')
+	cell_border = openpyxl.styles.Border(
+		left=border_side, right=border_side, top=border_side, bottom=border_side,
+	)
 	header_fill = openpyxl.styles.PatternFill('solid', fgColor='FF26374A')
 	header_font = openpyxl.styles.Font(
 		name='PT Sans Narrow', size=12, bold=True, color='FFFFFFFF',
 	)
-	quantity_header_font = openpyxl.styles.Font(
-		name='Roboto Mono', size=12, bold=True, color='FFFFFFFF',
-	)
 	header_alignment = openpyxl.styles.Alignment(horizontal='center', vertical='center', wrap_text=True)
 	for cell in sheet[1]:
+		cell.border = cell_border
 		cell.fill = header_fill
 		cell.font = header_font
 		cell.alignment = header_alignment
-	sheet['A1'].font = quantity_header_font
 	sheet['B1'].alignment = openpyxl.styles.Alignment(horizontal='right', vertical='center', wrap_text=True)
 
 	default_font = openpyxl.styles.Font(name='PT Sans Narrow', size=12)
 	quantity_font = openpyxl.styles.Font(name='Roboto Mono', size=16)
 	metric_font = openpyxl.styles.Font(name='PT Sans Narrow', size=16)
+	link_font = openpyxl.styles.Font(
+		name='PT Sans Narrow', size=12, color='FF1F4E79', underline='single',
+	)
 	wrapped_alignment = openpyxl.styles.Alignment(vertical='center', wrap_text=True)
 	cell_alignment = openpyxl.styles.Alignment(vertical='center')
 	centered_alignment = openpyxl.styles.Alignment(horizontal='center', vertical='center')
@@ -267,8 +282,9 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 		sheet.append((row.lot.quantity, row.lot.item_id, None, row.color, row.lot.name,
 			row.category, row.lot_value, row.unit_price, row.mass, row.image_url))
 		cells = sheet[sheet.max_row]
-		sheet.row_dimensions[sheet.max_row].height = 45
+		sheet.row_dimensions[sheet.max_row].height = 54
 		for cell in cells:
+			cell.border = cell_border
 			cell.font = default_font
 			cell.alignment = cell_alignment
 		for index in (1, 3, 4, 5, 9):
@@ -282,6 +298,8 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 		for index in (3, 4, 5):
 			cells[index].alignment = wrapped_alignment
 		cells[1].alignment = right_alignment
+		cells[1].hyperlink = bricklink_item_url(row.lot)
+		cells[1].font = link_font
 		cells[2].alignment = centered_alignment
 		for cell in cells[6:8]:
 			cell.number_format = CURRENCY_FORMAT
@@ -300,8 +318,8 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 			sheet.conditional_formatting.add(
 				f'{column}2:{column}{sheet.max_row}',
 				openpyxl.formatting.rule.ColorScaleRule(
-					start_type='min', start_color='FFF4CCCC',
-					end_type='max', end_color='FFD9EAD3',
+					start_type='percentile', start_value=90, start_color='FFFFFFFF',
+					end_type='max', end_color='FFA9D18E',
 				),
 			)
 	path.parent.mkdir(parents=True, exist_ok=True)

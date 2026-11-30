@@ -4,6 +4,8 @@
 
 ### Behavior or Interface Changes
 
+- Cache load and save logs now show `CACHE/` paths, aligned counts with commas,
+  and elapsed times rounded to whole milliseconds.
 - `set_draft_spreadsheet.py` now checks and writes one direct image URL per
   lot, using LEGO, Rebrickable, and rondotruck for parts and BrickEconomy for
   minifigures. It no longer writes `wsrv.nl` proxy chains. BrickLink direct
@@ -11,11 +13,22 @@
 - Set-draft workbooks now wrap headers, Color, Name, and Category and use PT Sans
   Narrow with Roboto Mono for Qty. Qty and the three numeric result columns use
   larger text. Lot value, unit price, and lot mass each have a red-to-green scale.
+- Set-draft workbooks now have thin gray borders around all table cells, 72 px
+  (54 pt) data rows, and 12-point PT Sans Narrow headers, including Qty. Qty
+  data remains 16-point Roboto Mono. Right-aligned Item IDs link to the
+  BrickLink catalog and select the part color when known. Minifigure IDs open
+  their catalog entries.
+- Set-draft part images now prefer Rondotruck's tightly cropped thumbnails,
+  followed by LEGO and Rebrickable.
+- Lot value, unit price, and lot mass now shade from white at the 90th
+  percentile to green at the maximum, using a separate scale for each column.
 
 ### Developer Tests and Notes
 
 - Extend workbook tests to cover direct image selection, font and alignment
   choices, wrapping, and independent value scales.
+- Extend workbook tests to cover cell borders, data-row height, header font,
+  and BrickLink catalog hyperlinks.
 
 ## 2026-11-29
 
