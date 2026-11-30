@@ -2,6 +2,8 @@
 Shared CSV export helpers for LEGO pricing pipelines.
 """
 
+from collections.abc import Callable, Sequence
+
 FAVORITE_COLUMNS = [
 	'total quantity', 'item_id', 'color_name', 'name',
 	'category name', 'lot value', 'sale price',
@@ -183,23 +185,29 @@ def build_image_urls(element_id, part_id, color_id, item_type, item_id) -> dict:
 	return urls
 
 #============================================
-def pick_valid_image_url(blw, urls_in_priority_order: list) -> str:
+def pick_valid_image_url(
+		blw, urls_in_priority_order: Sequence[str | None], *,
+		image_exists: Callable[[str], bool] | None = None) -> str:
 	"""
 	Pick the first valid image URL from a priority-ordered list.
 
 	Iterates through the provided URLs, skips falsy/empty entries, and
-	returns the first URL where blw.image_exists(url) is truthy.
+	returns the first URL accepted by image_exists, or by blw.image_exists(url)
+	when no override is supplied.
 
 	Args:
 		blw: BrickLink wrapper instance with image_exists(url) method.
 		urls_in_priority_order (list): URLs to check in priority order.
+		image_exists: Optional callable that accepts a URL and returns whether it
+			is usable. Defaults to blw.image_exists for legacy callers.
 
 	Returns:
 		str: First valid URL, or empty string if none are valid.
 	"""
+	checker = blw.image_exists if image_exists is None else image_exists
 	for url in urls_in_priority_order:
 		if not url:
 			continue
-		if blw.image_exists(url):
+		if checker(url):
 			return url
 	return ''

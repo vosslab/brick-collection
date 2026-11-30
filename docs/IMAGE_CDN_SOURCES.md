@@ -35,6 +35,25 @@ investigation:
 For print resolution across all three, see
 [Print and label images](#print-and-label-images).
 
+## Set draft direct URLs
+
+`set_draft_spreadsheet.py` checks direct sources in Python with a Sheets-style
+request and writes the first working URL to the hidden image URL column. It
+leaves the cell blank when none works. The Google Sheets `IMAGE()` fill loads
+that direct URL.
+
+- Parts use the exact LEGO element ID, trying LEGO first, then Rebrickable and
+  rondotruck.
+- Minifigures use the BrickLink minifigure ID with BrickEconomy's `_large`
+  endpoint.
+- BrickLink direct URLs are excluded from this workbook because a Sheets-style
+  request receives HTTP 403, even though the legacy Python price exports can
+  validate them with Chrome-style request headers.
+
+The proxy formulas below remain the documented choice where a live spreadsheet
+needs fallback at render time. They serve a different workflow from this
+one-time Python selection.
+
 ## Two failure modes that look identical
 
 Most confusion here comes from treating all failures as "missing image". They

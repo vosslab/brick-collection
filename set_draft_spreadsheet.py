@@ -6,16 +6,20 @@ import re
 import sys
 import html
 import math
+import random
 import pathlib
 import argparse
 import dataclasses
 import tempfile
+import time
 import urllib.parse
 
 # PIP3 modules
 import openpyxl
+import openpyxl.formatting.rule
 import openpyxl.styles
 import openpyxl.utils
+import requests
 
 # local repo modules
 import libbrick.common
@@ -29,6 +33,7 @@ HEADERS = (
 	'Unit Price', 'Total Lot Mass (g)', 'Image URL',
 )
 CURRENCY_FORMAT = '"$"#,##0.00'
+IMAGE_REQUEST_DELAY_SECONDS = 0.2
 
 
 @dataclasses.dataclass
@@ -127,27 +132,38 @@ def collect_lots(groups: list[dict]) -> list[Lot]:
 
 
 #============================================
-def image_fallback(lot: Lot, element_id: int | None) -> str | None:
-	"""Build the documented image proxy chain for an exact lot identity."""
-	item_id = urllib.parse.quote(lot.item_id, safe='')
-	color_id = lot.color_id if lot.color_id > 0 else None
-	urls = libbrick.price_export.build_image_urls(element_id, item_id, color_id,
-		lot.item_type, item_id)
-	bricklink = urls['bricklink_image_url']
+def sheets_image_exists(url: str) -> bool:
+	"""Check a direct URL with a Sheets-style request."""
+	headers = {
+		'User-Agent': 'Mozilla/5.0 (compatible; GoogleDocs; apps-spreadsheets; +http://docs.google.com)',
+		'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+	}
+	try:
+		if 'www.lego.com' not in url:
+			time.sleep(random.uniform(0, IMAGE_REQUEST_DELAY_SECONDS))
+		with requests.get(url, headers=headers, stream=True, timeout=5) as response:
+			content_type = response.headers.get('Content-Type', '').split(';', 1)[0].lower()
+			return response.status_code == 200 and content_type in {
+				'image/gif', 'image/jpeg', 'image/png', 'image/webp',
+			}
+	except requests.RequestException:
+		return False
+
+
+#============================================
+def image_url_for_lot(lot: Lot, element_id: int | None) -> str:
+	"""Select a prevalidated, direct, exact-identity image URL for a lot."""
 	if lot.item_type == 'MINIFIG':
-		sources = (bricklink.replace('.original.png', '.png'), bricklink)
+		item_id = urllib.parse.quote(lot.item_id, safe='')
+		candidates = (f'https://www.brickeconomy.com/resources/images/minifigs/{item_id}_large.jpg',)
 	else:
+		color_id = lot.color_id if lot.color_id > 0 else None
+		urls = libbrick.price_export.build_image_urls(element_id, lot.item_id, color_id,
+			lot.item_type, lot.item_id)
 		rondotruck = f'https://rondotruck.com/parts/{element_id}.jpg' if element_id else ''
-		sources = (rondotruck, urls['lego_image_url'], urls['rebrickable_image_url'], bricklink)
-	chain = None
-	for source in reversed(sources):
-		if not source:
-			continue
-		proxy_url = f'https://wsrv.nl/?url={urllib.parse.quote(source, safe="")}&trim=10'
-		if chain is not None:
-			proxy_url += f'&default={urllib.parse.quote(chain, safe="")}'
-		chain = proxy_url
-	return chain
+		candidates = (urls['lego_image_url'], urls['rebrickable_image_url'], rondotruck)
+	return libbrick.price_export.pick_valid_image_url(
+		None, candidates, image_exists=sheets_image_exists)
 
 
 #============================================
@@ -182,7 +198,7 @@ def resolve_row(client: bricklink_wrapper.BrickLink, lot: Lot) -> DraftRow:
 
 	mass = None if weight is None else weight * lot.quantity
 	category = client.getCategoryName(lot.category_id)
-	image_url = image_fallback(lot, element_id)
+	image_url = image_url_for_lot(lot, element_id)
 	row = DraftRow(lot, category, color.get('color_name'), color.get('color_code'),
 		unit_price, lot_value, mass, image_url)
 	return row
@@ -202,7 +218,10 @@ def contrast_font(rgb: str) -> openpyxl.styles.Font:
 	channels = [int(rgb[start:start + 2], 16) / 255 for start in (0, 2, 4)]
 	linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
 	luminance = sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
-	font = openpyxl.styles.Font(color='FF000000' if luminance >= 0.179 else 'FFFFFFFF')
+	font = openpyxl.styles.Font(
+		name='PT Sans Narrow', size=12,
+		color='FF000000' if luminance >= 0.179 else 'FFFFFFFF',
+	)
 	return font
 
 
@@ -220,16 +239,29 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 		sheet.column_dimensions[column].width = width
 
 	sheet.append(HEADERS)
-	sheet.row_dimensions[1].height = 24
+	sheet.row_dimensions[1].height = 36
 	header_fill = openpyxl.styles.PatternFill('solid', fgColor='FF26374A')
-	header_font = openpyxl.styles.Font(bold=True, color='FFFFFFFF')
+	header_font = openpyxl.styles.Font(
+		name='PT Sans Narrow', size=12, bold=True, color='FFFFFFFF',
+	)
+	quantity_header_font = openpyxl.styles.Font(
+		name='Roboto Mono', size=12, bold=True, color='FFFFFFFF',
+	)
+	header_alignment = openpyxl.styles.Alignment(horizontal='center', vertical='center', wrap_text=True)
 	for cell in sheet[1]:
 		cell.fill = header_fill
 		cell.font = header_font
-		cell.alignment = openpyxl.styles.Alignment(vertical='center')
+		cell.alignment = header_alignment
+	sheet['A1'].font = quantity_header_font
+	sheet['B1'].alignment = openpyxl.styles.Alignment(horizontal='right', vertical='center', wrap_text=True)
 
-	name_alignment = openpyxl.styles.Alignment(vertical='center', wrap_text=True)
+	default_font = openpyxl.styles.Font(name='PT Sans Narrow', size=12)
+	quantity_font = openpyxl.styles.Font(name='Roboto Mono', size=16)
+	metric_font = openpyxl.styles.Font(name='PT Sans Narrow', size=16)
+	wrapped_alignment = openpyxl.styles.Alignment(vertical='center', wrap_text=True)
 	cell_alignment = openpyxl.styles.Alignment(vertical='center')
+	centered_alignment = openpyxl.styles.Alignment(horizontal='center', vertical='center')
+	right_alignment = openpyxl.styles.Alignment(horizontal='right', vertical='center')
 	for row in sorted(rows, key=row_order):
 		# shortcut: Excel IMAGE rendering is unverified, retain its URL for later use.
 		sheet.append((row.lot.quantity, row.lot.item_id, None, row.color, row.lot.name,
@@ -237,13 +269,20 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 		cells = sheet[sheet.max_row]
 		sheet.row_dimensions[sheet.max_row].height = 45
 		for cell in cells:
+			cell.font = default_font
 			cell.alignment = cell_alignment
 		for index in (1, 3, 4, 5, 9):
 			cell = cells[index]
 			if cell.value is not None:
 				# Catalog text can begin with '=' or match an Excel error literal.
 				cell.data_type = 's'
-		cells[4].alignment = name_alignment
+		cells[0].font = quantity_font
+		for index in (6, 7, 8):
+			cells[index].font = metric_font
+		for index in (3, 4, 5):
+			cells[index].alignment = wrapped_alignment
+		cells[1].alignment = right_alignment
+		cells[2].alignment = centered_alignment
 		for cell in cells[6:8]:
 			cell.number_format = CURRENCY_FORMAT
 		cells[8].number_format = '0.00'
@@ -256,6 +295,15 @@ def write_workbook(path: pathlib.Path, set_id: str, rows: list[DraftRow]) -> Non
 					cell.fill = fill
 					cell.font = font
 	sheet.auto_filter.ref = f'A1:J{sheet.max_row}'
+	if sheet.max_row > 1:
+		for column in ('G', 'H', 'I'):
+			sheet.conditional_formatting.add(
+				f'{column}2:{column}{sheet.max_row}',
+				openpyxl.formatting.rule.ColorScaleRule(
+					start_type='min', start_color='FFF4CCCC',
+					end_type='max', end_color='FFD9EAD3',
+				),
+			)
 	path.parent.mkdir(parents=True, exist_ok=True)
 	with tempfile.TemporaryDirectory(dir=path.parent) as directory:
 		staged_path = pathlib.Path(directory) / path.name
