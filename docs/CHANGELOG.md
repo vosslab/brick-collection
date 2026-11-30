@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-11-29
+
+### Additions and New Features
+
+- Add `set_draft_spreadsheet.py` and the `openpyxl` runtime dependency to export a priced set
+  inventory to XLSX. The workbook includes spare parts, median new sold prices in USD, and a hidden
+  exact-color image URL column for the Google Sheets image formula documented in [USAGE.md](USAGE.md).
+
+### Fixes and Maintenance
+
+- Resolve the leftover merge conflict markers in `tests/test_bricklink_wrapper.py` so pytest
+  can collect the test module, restoring the duplicate-key normalization assertions.
+- Handle empty exact-color BrickLink element maps as missing matches so the workbook export
+  can continue when a part has no matching element image.
+
+### Developer Tests and Notes
+
+- Check the CLI workbook export offline, including the worksheet layout and value types.
+- Map the `bricklink` import to its declared `python-bricklink-api` distribution in the import
+  requirements check.
+
 ## 2026-07-31
 
 ### Additions and New Features

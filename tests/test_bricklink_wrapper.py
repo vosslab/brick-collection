@@ -1,8 +1,12 @@
+import unittest.mock
+
+import pytest
+
 import libbrick.wrappers.bricklink_wrapper as bricklink_wrapper
 
 #============================
 #============================
-def test_normalize_element_map_collapses_int_str_duplicates():
+def test_normalize_element_map_collapses_int_str_duplicates() -> None:
 	"""
 	Collapses an element stored under both an int and a str key.
 
@@ -14,22 +18,18 @@ def test_normalize_element_map_collapses_int_str_duplicates():
 		'300526': [3005, 11],
 	}
 	normalized = bricklink_wrapper.normalize_element_map_cache(cache)
+	assert normalized[300526] == ['3005', 11]
+	assert '300526' not in normalized
 
 #============================
 
-def test_normalize_element_map_pins_value_types():
+def test_normalize_element_map_pins_value_types() -> None:
 	"""
 	Keeps part IDs as strings and color IDs as integers.
 	"""
 	cache = {'243126': [2431, '11']}
 	normalized = bricklink_wrapper.normalize_element_map_cache(cache)
-<<<<<<< Updated upstream
 	assert normalized[243126] == ['2431', 11]
-=======
-	part_id, color_id = normalized[243126]
-	assert isinstance(part_id, str)
-	assert isinstance(color_id, int)
->>>>>>> Stashed changes
 
 #============================
 
@@ -71,7 +71,7 @@ def test_prefer_current_mould_keeps_later_suffix():
 
 #============================
 
-def test_prefer_current_mould_leaves_unrelated_ids_alone():
+def test_prefer_current_mould_leaves_unrelated_ids_alone() -> None:
 	"""
 	Keeps the existing part ID when the two are not a mould pair.
 
@@ -80,10 +80,7 @@ def test_prefer_current_mould_leaves_unrelated_ids_alone():
 	"""
 	assert bricklink_wrapper.prefer_current_mould('3001', '3002') == '3001'
 	assert bricklink_wrapper.prefer_current_mould('11477', '11477pb179') == '11477'
-<<<<<<< Updated upstream
-=======
 	assert bricklink_wrapper.prefer_current_mould('3001', '3001') == '3001'
->>>>>>> Stashed changes
 
 #============================
 
@@ -106,3 +103,11 @@ def test_normalize_element_map_is_idempotent():
 	once = bricklink_wrapper.normalize_element_map_cache(cache)
 	twice = bricklink_wrapper.normalize_element_map_cache(once)
 	assert twice == once
+
+#============================
+
+def test_element_lookup_allows_empty_exact_color_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
+	client = object.__new__(bricklink_wrapper.BrickLink)
+	client.bricklink_element_id_map_cache = {}
+	monkeypatch.setattr(client, '_bricklink_get', unittest.mock.Mock(return_value=[]))
+	assert client.partIDandColorIDtoElementID('3005', 5, verbose=False) is None

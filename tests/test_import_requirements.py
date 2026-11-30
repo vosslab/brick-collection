@@ -30,6 +30,7 @@ LOCAL_IMPORT_WHITELIST = {
 IMPORT_REQUIREMENT_ALIASES = {
 	"applescript": "py-applescript",
 	"bio": "biopython",
+	"bricklink": "python-bricklink-api",
 	"bs4": "beautifulsoup4",
 	"cairo": "pycairo",
 	"colour": "colour-science",

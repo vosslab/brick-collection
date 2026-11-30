@@ -1,6 +1,7 @@
 brickse
 #bricklink
 lxml
+openpyxl
 pillow
 pytest
 python-bricklink-api

@@ -918,6 +918,8 @@ class BrickLink(wrapper_base.BaseWrapperClass):
 		except LookupError:
 			print("UNKNOWN partID, colorID")
 			return None
+		if not map_data:
+			return None
 		element_id_list = []
 		for data in reversed(map_data):
 			elementID = int(data['element_id'])

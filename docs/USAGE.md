@@ -66,6 +66,27 @@ Number,Retail
 - `lego_set_csv_to_bricklink_xml.py`: convert set CSV to BrickLink XML.
 - `inventory_xml_csv_tool.py`: convert BrickLink inventory XML and CSV.
 
+### Set draft spreadsheet
+
+Export a priced BrickLink inventory as an Excel workbook.
+
+```bash
+./set_draft_spreadsheet.py -l 10309
+./set_draft_spreadsheet.py --setid 10309-1 --output draft.xlsx
+```
+
+Without `--output`, the script writes a timestamped `.xlsx` file under `output/print_out/`.
+The inventory includes spare parts and excludes alternates and counterparts. Prices use the median
+BrickLink sold price for new items in USD. Unavailable numeric values are blank.
+
+The workbook has one worksheet. Columns A through I are Qty, Item ID, Image, Color, Name,
+Category, Lot Value, Unit Price, and Total Lot Mass (g). Column J contains the exact-color image
+URLs, with fallback sources for the same color.
+
+Column C starts blank. To show images, open or import the workbook as a Google Sheet, paste
+`=IF(J2="","",IMAGE(J2))` into C2, and fill it down through the populated rows. Column J stays
+hidden.
+
 ## Helpers
 - `find_set_for_minifig.py`: interactive minifig to set matching.
 
